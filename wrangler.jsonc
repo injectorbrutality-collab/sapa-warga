@@ -5,6 +5,6 @@
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application" },
-  "d1_databases": [{ "binding": "DB", "database_name": "sapa-warga-db", "database_id": "GANTI_DENGAN_DATABASE_ID", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "sapa-warga-db", "database_id": "9f700a6a-7ae3-4063-be2f-5f0900923ad3", "migrations_dir": "migrations" }],
   "vars": { "APP_NAME": "SAPA WARGA" }
 }
