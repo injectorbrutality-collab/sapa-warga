@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sapa-warga",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application" },
+  "d1_databases": [{ "binding": "DB", "database_name": "sapa-warga-db", "database_id": "GANTI_DENGAN_DATABASE_ID", "migrations_dir": "migrations" }],
+  "vars": { "APP_NAME": "SAPA WARGA" }
+}
