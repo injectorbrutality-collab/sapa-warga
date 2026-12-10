@@ -8,7 +8,7 @@ const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser } }>();
 const MAX_UPLOAD = 1024 * 1024;
 const staffRoles = ['rt', 'rw', 'petugas', 'admin', 'lurah'] as const;
 const uuid = () => crypto.randomUUID();
-const json = (c: AppContext, message: string, status = 200) => c.json({ message }, status);
+const json = (c: AppContext, message: string, status: 200 | 201 = 200) => c.json({ message }, status);
 const sha256 = async (data: ArrayBuffer | Uint8Array) => {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   const input = new Uint8Array(bytes.byteLength);
@@ -52,7 +52,7 @@ const sameRegion = (u: SessionUser, row: any) => {
   if (u.role === 'rw') return !!u.rw && !!u.kelurahan && String(u.rw) === String(row.rw || '') && String(u.kelurahan).toLowerCase() === String(row.kelurahan || '').toLowerCase();
   return u.id === row.user_id;
 };
-async function applicationFor(c: AppContext, id: string) {
+async function applicationFor(c: AppContext, id: string): Promise<any> {
   return c.env.DB.prepare(`SELECT a.*, u.name applicant_name, u.email applicant_email, u.nik, u.address, u.rt, u.rw, u.kelurahan, u.kecamatan, s.name service_name
     FROM applications a JOIN users u ON u.id=a.user_id JOIN service_types s ON s.id=a.service_type_id WHERE a.id=?`).bind(id).first();
 }
@@ -190,7 +190,8 @@ app.post('/api/applications/:id/sign', auth, allow('lurah', 'admin'), async c =>
   if (!['diproses_kelurahan', 'disetujui'].includes(a.status)) return c.json({ error: 'Pengajuan harus selesai diperiksa sebelum ditandatangani.' }, 409);
   const existing = await c.env.DB.prepare('SELECT id FROM application_signatures WHERE application_id=?').bind(id).first();
   if (existing) return c.json({ error: 'Dokumen ini sudah ditandatangani. Gunakan proses pembatalan resmi jika perlu koreksi.' }, 409);
-  const b = (await c.req.json() as any).catch(() => ({}));
+  let b: any = {};
+  try { b = await c.req.json() as any; } catch { b = {}; }
   const cfg = await c.env.DB.prepare("SELECT * FROM office_settings WHERE id='default'").first() as any;
   const template = await c.env.DB.prepare('SELECT * FROM letter_templates WHERE service_type_id=? AND is_active=1 ORDER BY updated_at DESC LIMIT 1').bind(a.service_type_id).first() as any;
   const signer = await c.env.DB.prepare('SELECT * FROM office_signers WHERE is_active=1 AND is_default=1 LIMIT 1').first() as any;
@@ -205,7 +206,7 @@ app.post('/api/applications/:id/sign', auth, allow('lurah', 'admin'), async c =>
   }
   number = number || `400/${new Date().getFullYear()}/${uuid().slice(0, 6).toUpperCase()}`;
   const signedAt = new Date().toISOString();
-  const replacements:Record<string,string>={nama_pemohon:a.applicant_name||'',nik:a.nik||'-',alamat:a.address||'-',keperluan:a.purpose||'',nomor_surat:number,tanggal:new Date(signedAt).toLocaleDateString('id-ID'),nama_kelurahan:cfg?.kelurahan||a.kelurahan||'',jenis_layanan:a.service_name||''};
+  const replacements:Record<string,string>={nama_pemohon:String(a.applicant_name||''),nik:String(a.nik||'-'),alamat:String(a.address||'-'),keperluan:String(a.purpose||''),nomor_surat:String(number),tanggal:new Date(signedAt).toLocaleDateString('id-ID'),nama_kelurahan:String(cfg?.kelurahan||a.kelurahan||''),jenis_layanan:String(a.service_name||'')};
   let bodyText=String(template?.body_template||'Yang bertanda tangan di bawah ini menerangkan bahwa:\nNama: {{nama_pemohon}}\nNIK: {{nik}}\nAlamat: {{alamat}}\nKeperluan: {{keperluan}}\nDemikian surat ini dibuat untuk dipergunakan sebagaimana mestinya.');
   for(const [key,value] of Object.entries(replacements)) bodyText=bodyText.replaceAll(`{{${key}}}`,value);
   const header=String(cfg?.kop_lines||[cfg?.office_name||'PEMERINTAH KELURAHAN',cfg?.kelurahan||a.kelurahan,cfg?.kecamatan,cfg?.kota,cfg?.alamat].filter(Boolean).join('\n')).split('\n');
